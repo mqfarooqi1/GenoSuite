@@ -23,6 +23,18 @@ test_that("all distance metrics return valid dist objects", {
   }
 })
 
+test_that("PCoA supports small datasets and keeps all scree eigenvalues", {
+  points <- rbind(c(0, 0), c(1, 0), c(0, 2))
+  d <- dist(points)
+  scatter <- pcoa_coordinates(d, k = 8L)
+  scree <- pcoa_coordinates(d, k = 1L)
+
+  expect_equal(dim(scatter$points), c(3L, 2L))
+  expect_equal(as.numeric(dist(scatter$points)), as.numeric(d))
+  expect_equal(scree$eig, scatter$eig)
+  expect_equal(sum(scree$eig > 0.01), 2L)
+})
+
 test_that("diversity statistics fall in valid ranges", {
   dv <- diversity_stats(X)
   expect_equal(nrow(dv), ncol(X))
