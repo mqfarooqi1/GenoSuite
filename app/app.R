@@ -134,6 +134,10 @@ compute_distance <- function(X, metric) {
   )
 }
 
+pcoa_coordinates <- function(d, k) {
+  cmdscale(d, k = min(k, attr(d, "Size") - 1L), eig = TRUE)
+}
+
 CLUST_CHOICES <- c(
   "UPGMA (average)"        = "average",
   "Ward's (ward.D2)"       = "ward.D2",
@@ -559,11 +563,15 @@ server <- function(input, output, session) {
       xl <- sprintf("PC%d (%.1f%%)", ax, 100 * ve[ax])
       yl <- sprintf("PC%d (%.1f%%)", ay, 100 * ve[ay])
     } else {
-      cm <- cmdscale(dist_obj(), k = max(ax, ay), eig = TRUE); sco <- cm$points
+      d <- dist_obj()
+      validate(need(attr(d, "Size") >= 2L, "PCoA needs at least two samples."))
+      cm <- pcoa_coordinates(d, k = max(ax, ay)); sco <- cm$points
       ve <- cm$eig[cm$eig > 0] / sum(cm$eig[cm$eig > 0])
       xl <- sprintf("PCoA %d (%.1f%%)", ax, 100 * ve[ax])
       yl <- sprintf("PCoA %d (%.1f%%)", ay, 100 * ve[ay])
     }
+    validate(need(max(ax, ay) <= ncol(sco),
+                  sprintf("Choose axes within the %d available dimensions.", ncol(sco))))
     df <- data.frame(x = sco[, ax], y = sco[, ay],
                      grp = if (!is.null(g)) g else factor("all"))
     ggplot(df, aes(x, y, colour = grp)) +
@@ -577,7 +585,10 @@ server <- function(input, output, session) {
     if (input$ord_method == "pca") {
       pr <- prcomp(scaled_mat(), scale. = FALSE); ve <- (pr$sdev^2) / sum(pr$sdev^2)
     } else {
-      cm <- cmdscale(dist_obj(), k = 8, eig = TRUE)
+      d <- dist_obj()
+      validate(need(attr(d, "Size") >= 2L, "PCoA needs at least two samples."))
+      # cmdscale returns the full spectrum when eig = TRUE, even for one coordinate.
+      cm <- pcoa_coordinates(d, k = 1L)
       ev <- cm$eig[cm$eig > 0]; ve <- ev / sum(ev)
     }
     ve <- head(ve, 10)
